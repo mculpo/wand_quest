@@ -1,0 +1,14 @@
+# Build outputs
+*.o
+*.nes
+!site/wandquest.nes
+
+# FCEUX debugger files
+*.cdl
+*.fdb
+
+# Arquivo de labels (gerado pelo build)
+*.lbl
+
+# Ferramentas locais (cc65 e FCEUX), usadas pelo makefile quando não estão no PATH
+toolchain/

@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wand Quest</title>
+<meta name="description" content="Wand Quest is a puzzle game for the NES, written in 6502 Assembly by Mateus Culpo. Watch the trailer, see the stages and how it was made.">
+<link rel="icon" href="img/icone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+<style>
+:root { color-scheme: dark; --ink: #eceeec; --gold: #ecc490; --mage: #7c7eec; --line: #bcbcbc; }
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: #000; color: var(--ink); font: 400 25px/1.3 VT323, "Courier New", monospace; overflow-x: clip; }
+h1, h2, h3, nav, .btn, dt { font-family: "Press Start 2P", "Courier New", monospace; font-weight: 400; }
+h1 { font-size: clamp(30px, 5vw, 45px); line-height: 1.25; margin: 0 0 20px; color: var(--gold); text-shadow: .1em .1em 0 #a03c2c; }
+h2 { font-size: clamp(20px, 3vw, 30px); line-height: 1.4; margin: 0 0 20px; color: var(--gold); }
+h3 { font-size: 15px; line-height: 1.5; margin: 0 0 8px; }
+p { margin: 0 0 18px; max-width: 62ch; }
+a { color: #3cbcfc; }
+a:focus-visible, button:focus-visible, video:focus-visible { outline: 4px solid #fff; outline-offset: 4px; }
+img, .sprite { image-rendering: pixelated; }
+
+/* Cada seção é uma "fase": parede de tijolos do jogo em volta de um chão preto */
+section, header { background: #000 var(--wall) 0 0 / 64px; image-rendering: pixelated; padding: clamp(24px, 5vw, 64px) max(4vw, 16px); }
+.floor { max-width: 1160px; margin: auto; padding: clamp(24px, 4vw, 56px); background: #000; box-shadow: 0 0 0 4px #000, 0 0 0 8px var(--line), 0 0 0 12px #000, 0 0 0 16px var(--line); }
+.cristal { --wall: url(img/tijolo_cristal.png); --line: #3cbcfc; }
+.pedra   { --wall: url(img/tijolo_pedra.png); }
+.madeira { --wall: url(img/tijolo_madeira.png); --line: #80d010; }
+.metal   { --wall: url(img/tijolo_metal.png); --line: #cc8cff; }
+
+nav { background: #000; display: flex; flex-wrap: wrap; gap: 0 28px; align-items: center; padding: 6px max(4vw, 16px); font-size: 12px; }
+nav a { color: var(--ink); text-decoration: none; min-height: 44px; display: flex; align-items: center; }
+nav a:hover { color: var(--gold); }
+.music { display: flex; align-items: center; gap: 4px; }
+.music button { width: 44px; height: 44px; padding: 14px; color: var(--ink); background: none; border: 0; cursor: pointer; }
+.music button:hover { color: var(--gold); }
+.music svg { display: block; width: 16px; height: 16px; fill: currentColor; shape-rendering: crispEdges; }
+.i-pause, .playing .i-play { display: none !important; }
+.playing .i-pause { display: block !important; }
+input[type=range] { appearance: none; width: 96px; height: 44px; margin: 0; background: linear-gradient(#747474 0 0) center / 100% 8px no-repeat; cursor: pointer; }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 12px; height: 24px; background: var(--gold); box-shadow: inset -4px -4px 0 #a03c2c; }
+input[type=range]::-moz-range-thumb { width: 12px; height: 24px; border: 0; border-radius: 0; background: var(--gold); box-shadow: inset -4px -4px 0 #a03c2c; }
+.lang { display: flex; }
+.lang button { font: inherit; color: var(--ink); background: none; border: 0; min-width: 44px; min-height: 44px; cursor: pointer; }
+.lang button[aria-pressed="true"] { color: #000; background: var(--gold); }
+nav a:first-child { margin-right: auto; color: var(--gold); }
+
+.hero { max-width: 1240px; margin: auto; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(24px, 4vw, 56px); align-items: center; }
+.hero .floor { padding: clamp(20px, 3vw, 36px); margin: 16px; }
+.btn { display: inline-flex; align-items: center; min-height: 48px; padding: 12px 18px; margin: 0 12px 16px 0; font-size: 12px; line-height: 1.5; color: #000; background: var(--gold); border: 0; text-decoration: none; cursor: pointer; box-shadow: inset -4px -4px 0 #a03c2c; }
+.btn:hover { background: #fff; }
+.btn:active { box-shadow: inset 4px 4px 0 #a03c2c; }
+
+/* TV de tubo */
+.tv { position: relative; margin: 72px 0 24px; padding: 20px; background: #7c4020; box-shadow: inset 0 8px 0 #b0683c, inset -8px -8px 0 #4c2010, 0 0 0 4px #000; display: grid; grid-template-columns: minmax(0, 1fr) 72px; gap: 16px; }
+.tv::before, .tv::after { content: ""; position: absolute; bottom: 100%; left: 50%; width: 6px; height: 84px; background: #bcbcbc; transform-origin: bottom; transform: rotate(-38deg); }
+.tv::after { transform: rotate(32deg); }
+.screen { position: relative; aspect-ratio: 4 / 3; background: #000; border-radius: 28px; overflow: hidden; box-shadow: 0 0 0 8px #181818; margin: 8px; }
+.screen video { display: block; width: 100%; height: 100%; }
+.screen .btn { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); margin: 0; white-space: nowrap; }
+.panel { background: #181818; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.panel i { width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(#444 0 0) center / 6px 100% no-repeat #bcbcbc; box-shadow: inset -4px -4px 0 #747474; }
+.panel i + i { rotate: 50deg; }
+.panel b { flex: 1; width: 100%; background: repeating-linear-gradient(#000 0 4px, #444 4px 10px); }
+.note { font-size: 21px; color: #bcbcbc; margin: 0; }
+.note + .note { margin-top: 12px; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 28px; margin: 32px 0; padding: 0; list-style: none; }
+.grid p { margin: 0; }
+figure { margin: 0; }
+figure img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; margin-bottom: 12px; }
+figcaption { color: var(--ink); }
+.three { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+.shots { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+.player { display: grid; grid-template-columns: 96px minmax(0, 1fr) minmax(0, 260px); gap: 32px; align-items: center; padding: 24px; box-shadow: inset 0 0 0 4px var(--line); }
+body:not(.playing) .player .sprite { animation-play-state: paused; }
+.song { font: 400 24px/1.4 "Press Start 2P", monospace; color: var(--gold); margin: 0; }
+.seek { display: flex; align-items: center; gap: 16px; }
+.seek input { flex: 1; }
+.player .music button:first-child { margin-left: -14px; }
+.songs { list-style: none; margin: 0; padding: 0; }
+.songs button { width: 100%; min-height: 48px; padding: 0 12px; font: inherit; text-align: left; color: var(--ink); background: none; border: 0; cursor: pointer; }
+.songs button:hover { color: var(--gold); }
+.songs button[aria-current=true] { color: #000; background: var(--gold); }
+.pair { grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
+
+.sprite { width: 64px; height: 64px; margin-bottom: 12px; background: var(--s) 0 0 / 256px 64px; animation: s .6s steps(4) infinite; }
+.title { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.title h1 { margin: 0; }
+.sprite.heroi { flex: none; width: 96px; height: 96px; margin: 0; background-size: 4608px 96px; animation: h 4.8s steps(48) infinite; }
+.sprite.mago { width: 96px; height: 96px; background-size: 1536px 96px; animation: m 1.6s steps(16) infinite; }
+@keyframes s { to { background-position-x: -256px; } }
+@keyframes h { to { background-position-x: -4608px; } }
+@keyframes m { to { background-position-x: -1536px; } }
+
+dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 14px 24px; margin: 0; align-items: baseline; }
+dt { font-size: 13px; color: var(--gold); }
+dd { margin: 0; }
+.big { font: 400 clamp(26px, 4vw, 40px)/1.3 "Press Start 2P", monospace; color: #80d010; margin: 0 0 8px; }
+.course { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 32px; }
+footer { padding: 32px max(4vw, 16px); text-align: center; }
+footer p, footer .note { margin: 0 auto; }
+
+@media (min-width: 1100px) { nav { position: sticky; top: 0; z-index: 1; } html { scroll-padding-top: 56px; } }
+@media (max-width: 900px) {
+  .player { grid-template-columns: 96px minmax(0, 1fr); }
+  .songs { grid-column: 1 / -1; }
+ .hero { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+  nav a { order: 3; }
+  nav a:first-child, .lang { order: 1; }
+  nav .music { order: 2; width: 100%; }
+  nav .music input { flex: 1; }
+  .player { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .tv { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .panel { flex-direction: row; }
+  .panel b { height: 44px; }
+  .screen { border-radius: 18px; }
+  .course { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  dl { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  dd { margin-bottom: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .sprite, .sprite.mago, .sprite.heroi { animation: none; } }
+</style>
+</head>
+<body>
+<nav>
+  <a href="#top">Wand Quest</a>
+  <a href="#game" data-t="n1">The game</a>
+  <a href="#media" data-t="n4">Images and music</a>
+  <a href="#making" data-t="n2">How it was made</a>
+  <a href="#course" data-t="n3">The course</a>
+  <div class="music" role="group" data-label="mBar" aria-label="Music"><button type="button" data-m="play" data-label="mPlay" aria-label="Play or pause the music"><svg class="i-play" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 0h2v1h2v1h1v1h1v2h-1v1h-1v1h-2v1h-2z"/></svg><svg class="i-pause" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 0h2v8h-2zM5 0h2v8h-2z"/></svg></button><button type="button" data-m="next" data-label="mNext" aria-label="Next song"><svg viewBox="0 0 8 8" aria-hidden="true"><path d="M0 0v8h1v-1h1v-1h1v-1h1v-2h-1v-1h-1v-1h-1v-1zM5 0h2v8h-2z"/></svg></button><input type="range" data-m="vol" min="0" max="100" value="50" data-label="mVol" aria-label="Music volume"></div>
+  <div class="lang"><button type="button" data-lang="en" lang="en" aria-label="English">EN</button><button type="button" data-lang="pt-BR" lang="pt-BR" aria-label="Português">PT</button></div>
+</nav>
+
+<header id="top" class="cristal">
+  <div class="hero">
+    <div class="tv">
+      <div class="screen">
+        <video id="trailer" src="trailer.mp4" poster="poster.jpg" preload="metadata" playsinline controls data-label="videoL" aria-label="Wand Quest trailer: the camera enters the TV in a boy's bedroom and shows scenes from the game"></video>
+      </div>
+      <div class="panel" aria-hidden="true"><i></i><i></i><b></b></div>
+    </div>
+    <div class="floor">
+      <div class="title">
+        <h1>Wand Quest</h1>
+        <div class="sprite heroi" style="--s:url(img/heroi.png)"></div>
+      </div>
+      <p data-t="intro">One mage, one wand and 20 stages of pushing blocks. A puzzle game for the NES, written in 6502 Assembly.</p>
+      <a class="btn" href="wandquest.nes" download data-t="rom">Download the ROM</a>
+      <p class="note" data-t="emu">To play on a computer, open the ROM in a NES emulator such as <a href="https://fceux.com">FCEUX</a>.</p>
+      <p class="note" data-t="cart">You can also put the ROM on a cartridge and play it on a real NES console.</p>
+    </div>
+  </div>
+</header>
+
+<main>
+<section id="game" class="pedra">
+  <div class="floor">
+    <h2 data-t="g">Get every block into a slot</h2>
+    <p data-t="gp">The mage throws a stone ball. The block it hits slides until it meets a wall or another block. The stage ends when every slot is filled.</p>
+    <dl>
+      <dt data-t="k1">D-pad</dt><dd data-t="k1d">walk and choose where to aim</dd>
+      <dt>B</dt><dd data-t="k2d">throw the stone ball</dd>
+      <dt>Start</dt><dd data-t="k4d">start the game on the title screen</dd>
+      <dt>Select</dt><dd data-t="k3d">restart the stage if you get stuck</dd>
+    </dl>
+    <div class="grid">
+      <figure><img src="img/pedra.png" width="256" height="224" data-alt="s1A" alt="Stage 3, with a grey stone frame"><figcaption><h3 data-t="s1H">Stone</h3><span data-t="s1">Stages 1 to 5, with 2 blocks</span></figcaption></figure>
+      <figure><img src="img/cristal.png" width="256" height="224" data-alt="s2A" alt="Stage 8, with a blue frame and crystals"><figcaption><h3 data-t="s2H">Crystal</h3><span data-t="s2">Stages 6 to 10, with 3 blocks</span></figcaption></figure>
+      <figure><img src="img/madeira.png" width="256" height="224" data-alt="s3A" alt="Stage 11, with a green frame and wooden crates"><figcaption><h3 data-t="s3H">Wood</h3><span data-t="s3">Stages 11 to 15, with 4 blocks</span></figcaption></figure>
+      <figure><img src="img/metal.png" width="256" height="224" data-alt="s4A" alt="Stage 16, with a purple frame and metal plates"><figcaption><h3 data-t="s4H">Metal</h3><span data-t="s4">Stages 16 to 20, with 5 blocks</span></figcaption></figure>
+    </div>
+    <h2 data-t="e">One touch and you are out</h2>
+    <p data-t="ep">Four enemies roam the map. Hit them with the stone ball or crush them with a block.</p>
+    <ul class="grid">
+      <li><div class="sprite" style="--s:url(img/gosma.png)"></div><h3 data-t="gosmaH">Slime</h3><p data-t="gosma">Moves slowly and sometimes stops.</p></li>
+      <li><div class="sprite" style="--s:url(img/morcego.png)"></div><h3 data-t="morcegoH">Bat</h3><p data-t="morcego">The fastest of them all.</p></li>
+      <li><div class="sprite" style="--s:url(img/aranha.png)"></div><h3 data-t="aranhaH">Spider</h3><p data-t="aranha">Runs, stops and runs again.</p></li>
+      <li><div class="sprite" style="--s:url(img/fantasma.png)"></div><h3 data-t="fantasmaH">Ghost</h3><p data-t="fantasma">Slow, but it walks through blocks.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section id="media" class="cristal">
+  <div class="floor">
+    <h2 data-t="gH">Screenshots</h2>
+    <div class="grid shots">
+      <figure><img src="img/cena1.png" width="256" height="224" alt=""><figcaption data-t="g1">Title screen: press Start to play</figcaption></figure>
+      <figure><img src="img/cena2.png" width="256" height="224" alt=""><figcaption data-t="g2">Stage 7: the stone ball flies at a bat</figcaption></figure>
+      <figure><img src="img/cena3.png" width="256" height="224" alt=""><figcaption data-t="g3">Stage 12: on the way to the last slots</figcaption></figure>
+      <figure><img src="img/cena4.png" width="256" height="224" alt=""><figcaption data-t="g4">Stage 13: too close to a slime</figcaption></figure>
+      <figure><img src="img/cena5.png" width="256" height="224" alt=""><figcaption data-t="g5">Stage 17: four of five blocks fitted</figcaption></figure>
+      <figure><img src="img/cena6.png" width="256" height="224" alt=""><figcaption data-t="g6">Stage 19: one block to go</figcaption></figure>
+    </div>
+    <h2 data-t="mH">Music from the game</h2>
+    <div class="player">
+      <div class="sprite heroi" style="--s:url(img/heroi.png)"></div>
+      <div>
+        <p class="note" data-t="mNow">Now playing</p>
+        <p class="song"></p>
+        <div class="seek"><input type="range" data-m="seek" min="0" max="100" step="0.1" value="0" data-label="mSeek" aria-label="Song position"><span class="time">0:00</span></div>
+        <div class="music"><button type="button" data-m="prev" data-label="mPrev" aria-label="Previous song"><svg viewBox="0 0 8 8" aria-hidden="true"><path d="M8 0v8h-1v-1h-1v-1h-1v-1h-1v-2h1v-1h1v-1h1v-1zM1 0h2v8h-2z"/></svg></button><button type="button" data-m="play" data-label="mPlay" aria-label="Play or pause the music"><svg class="i-play" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 0h2v1h2v1h1v1h1v2h-1v1h-1v1h-2v1h-2z"/></svg><svg class="i-pause" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 0h2v8h-2zM5 0h2v8h-2z"/></svg></button><button type="button" data-m="next" data-label="mNext" aria-label="Next song"><svg viewBox="0 0 8 8" aria-hidden="true"><path d="M0 0v8h1v-1h1v-1h1v-1h1v-2h-1v-1h-1v-1h-1v-1zM5 0h2v8h-2z"/></svg></button><input type="range" data-m="vol" min="0" max="100" value="50" data-label="mVol" aria-label="Music volume"></div>
+      </div>
+      <ol class="songs"></ol>
+    </div>
+  </div>
+</section>
+
+<section id="making" class="madeira">
+  <div class="floor">
+    <h2 data-t="m">From a block test to 20 stages</h2>
+    <div class="grid pair">
+      <figure><img src="img/antes.png" width="256" height="224" data-alt="p1A" alt="First version: grey background, a small mage and test blocks"><figcaption><h3 data-t="p1H">Early progress</h3><span data-t="p1">One background, a small mage and test blocks. The spell that pushes blocks is born, and they change colour when they stop in a slot.</span></figcaption></figure>
+      <figure><img src="img/metal.png" width="256" height="224" data-alt="p2A" alt="Final version: stage 16, with enemies, coloured blocks and a purple frame"><figcaption><h3 data-t="p2H">Final progress</h3><span data-t="p2">20 stages, an animated mage, the stone ball, four enemies, original music and sound effects, and a transition that dissolves the screen.</span></figcaption></figure>
+    </div>
+    <h2 data-t="l">Made to fit inside a NES</h2>
+    <div class="grid three">
+      <div><p class="big">40 KB</p><p data-t="l1">The whole game in the cartridge: 32 KB of code and data and 8 KB of graphics.</p></div>
+      <div><p class="big">2 KB</p><p data-t="l2">All the work memory (RAM) the console has. The map, blocks, enemies, mage and sound share it.</p></div>
+      <div><p class="big">1.79 MHz</p><p data-t="l3">The speed of the 8-bit processor, programmed directly in 6502 Assembly.</p></div>
+      <div><p class="big">8</p><p data-t="l4">Sprites per line is the limit. The blocks take turns being drawn first, so none stays hidden.</p></div>
+      <div><p class="big">4</p><p data-t="l5">Colours per 16×16 area of the background. Each stage type swaps the palette for a new look.</p></div>
+      <div><p class="big">60</p><p data-t="l6">Times per second there is a tiny pause between frames, the only moment to change the picture.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="course" class="metal">
+  <div class="floor course">
+    <div class="sprite mago" style="--s:url(img/mago.png)"></div>
+    <div>
+      <h2 data-t="c">The course I recommend</h2>
+      <p data-t="c1">I made Wand Quest after taking the NES programming course from Pikuma, taught by Gustavo Pezzi. If you want to make your own NES game, I recommend it.</p>
+      <p data-t="c2">The course teaches 6502 Assembly and how the console works: graphics, sprites, scrolling, collision and sound. It uses the CA65 assembler and the FCEUX emulator, the same tools I used here. It is a paid video course.</p>
+      <a class="btn" href="https://pikuma.com/courses/nes-game-programming-tutorial" data-t="c3">See the Pikuma course</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p data-t="f">Wand Quest, a game by <a href="../">Mateus Culpo</a>.</p>
+</footer>
+
+<script>
+{
+  // O inglês está no HTML; aqui fica só o português
+  const pt = {
+    videoL: "Trailer do Wand Quest: a câmera entra na TV do quarto de um menino e mostra cenas do jogo",
+    n1: "O jogo",
+    n2: "Como foi feito",
+    n3: "O curso",
+    intro: "Um mago, uma varinha e 20 fases de empurrar blocos. É um jogo de puzzle para o NES, escrito em Assembly 6502.",
+    rom: "Baixar a ROM",
+    emu: "Para jogar no computador, abra a ROM em um emulador de NES, como o <a href=\"https://fceux.com\">FCEUX</a>.",
+    cart: "Você também pode gravar a ROM em um cartucho e jogar no console NES de verdade.",
+    g: "Leve cada bloco até um encaixe",
+    gp: "O mago atira uma bola de pedra. O bloco atingido desliza até bater em uma parede ou em outro bloco. A fase termina quando todos os encaixes estão ocupados.",
+    k1: "Direcional",
+    k1d: "anda e escolhe para onde mirar",
+    k2d: "atira a bola de pedra",
+    k4d: "começa o jogo na tela inicial",
+    k3d: "reinicia a fase, se você travar",
+    s1A: "Fase 3, com moldura de pedra cinza",
+    s1H: "Pedra",
+    s1: "Fases 1 a 5, com 2 blocos",
+    s2A: "Fase 8, com moldura azul e cristais",
+    s2H: "Cristal",
+    s2: "Fases 6 a 10, com 3 blocos",
+    s3A: "Fase 11, com moldura verde e caixas de madeira",
+    s3H: "Madeira",
+    s3: "Fases 11 a 15, com 4 blocos",
+    s4A: "Fase 16, com moldura roxa e placas de metal",
+    s4H: "Metal",
+    s4: "Fases 16 a 20, com 5 blocos",
+    e: "Encostou, morreu",
+    ep: "Quatro inimigos andam pelo mapa. Dá para acertar cada um com a bola de pedra ou esmagar com um bloco.",
+    gosmaH: "Gosma",
+    gosma: "Anda devagar e às vezes para.",
+    morcegoH: "Morcego",
+    morcego: "É o mais rápido de todos.",
+    aranhaH: "Aranha",
+    aranha: "Corre, para e corre de novo.",
+    fantasmaH: "Fantasma",
+    fantasma: "É lento, mas atravessa os blocos.",
+    m: "De um teste de blocos a 20 fases",
+    p1A: "Versão inicial: cenário cinza, mago pequeno e blocos de teste",
+    p1H: "Progresso inicial",
+    p1: "Um cenário, um mago pequeno e blocos de teste. Nasce a magia que empurra os blocos, e eles mudam de cor ao parar no encaixe.",
+    p2A: "Versão final: fase 16, com inimigos, blocos coloridos e moldura roxa",
+    p2H: "Progresso final",
+    p2: "São 20 fases, com mago animado, bola de pedra, quatro inimigos, músicas e efeitos sonoros próprios e uma transição que dissolve a tela.",
+    l: "Feito para caber no NES",
+    l1: "É o jogo inteiro no cartucho: 32 KB de código e dados e 8 KB de gráficos.",
+    l2: "É toda a memória de trabalho (RAM) do console. O mapa, os blocos, os inimigos, o mago e o som dividem esse espaço.",
+    l3: "É a velocidade do processador de 8 bits, programado direto em Assembly 6502.",
+    l4: "Sprites por linha é o limite. Os blocos se revezam na ordem de desenho, para nenhum ficar sumido.",
+    l5: "Cores por área de 16×16 do cenário. Cada tipo de fase troca a paleta para mudar o visual.",
+    l6: "Vezes por segundo há uma pausa minúscula entre os quadros, a única hora de mudar a imagem.",
+    c: "O curso que eu indico",
+    c1: "Desenvolvi o Wand Quest depois de fazer o curso de programação para NES da Pikuma, com o professor Gustavo Pezzi. Se você quer criar o seu próprio jogo de NES, eu indico.",
+    c2: "O curso ensina Assembly 6502 e a arquitetura do console: gráficos, sprites, rolagem de tela, colisão e som. As ferramentas são o montador CA65 e o emulador FCEUX, as mesmas que usei aqui. As aulas são em vídeo e o curso é pago.",
+    c3: "Conhecer o curso da Pikuma",
+    f: "Wand Quest, um jogo de <a href=\"../\">Mateus Culpo</a>.",
+    g1: "Tela inicial: aperte Start para jogar",
+    g2: "Fase 7: a bola de pedra voa até um morcego",
+    g3: "Fase 12: a caminho dos últimos encaixes",
+    g4: "Fase 13: perto demais de uma gosma",
+    g5: "Fase 17: quatro de cinco blocos encaixados",
+    g6: "Fase 19: falta um bloco",
+    n4: "Imagens e música",
+    gH: "Imagens do jogo",
+    mH: "Músicas do jogo",
+    mNow: "Tocando agora",
+    mPlay: "Tocar ou pausar a música",
+    mNext: "Próxima música",
+    mPrev: "Música anterior",
+    mVol: "Volume da música",
+    mSeek: "Posição da música",
+    mBar: "Música",
+    play: "Ligar a TV"
+  };
+
+  // Sem JavaScript, o vídeo fica com os controles normais do navegador
+  const video = document.getElementById('trailer');
+  const play = document.createElement('button');
+  play.className = 'btn';
+  play.type = 'button';
+  play.dataset.t = 'play';
+  play.textContent = 'Turn on the TV';
+  play.onclick = () => { play.remove(); video.controls = true; video.focus(); video.play(); };
+  video.controls = false;
+  video.after(play);
+
+  // Música: os controles do topo e os do tocador mexem no mesmo áudio
+  const songs = [
+    { en: 'Stage theme', pt: 'Tema das fases', src: 'music/theme.mp3' },
+    { en: 'Stage clear', pt: 'Fase completa', src: 'music/stage-clear.mp3' },
+    { en: 'Death', pt: 'Morte', src: 'music/death.mp3' },
+    { en: 'Ending', pt: 'Final', src: 'music/ending.mp3' },
+  ];
+  const all = m => document.querySelectorAll(`[data-m="${m}"]`);
+  const audio = new Audio();
+  const list = document.querySelector('.songs');
+  const seek = all('seek')[0];
+  let now = 0, wanted = true;  // wanted: falso só quando a pessoa pausa a música
+  const start = () => { wanted = true; audio.play().catch(() => {}); };
+  const showSongs = () => {
+    const name = s => document.documentElement.lang === 'en' ? s.en : s.pt;
+    document.querySelector('.song').textContent = name(songs[now]);
+    [...list.children].forEach((li, k) => {
+      li.firstChild.textContent = name(songs[k]);
+      li.firstChild.setAttribute('aria-current', k === now);
+    });
+  };
+  const load = i => {
+    now = (i + songs.length) % songs.length;
+    audio.src = songs[now].src;
+    showSongs();
+  };
+  songs.forEach((_, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.onclick = () => { load(i); start(); };
+    list.appendChild(document.createElement('li')).append(b);
+  });
+  all('play').forEach(b => b.onclick = () => { if (audio.paused) start(); else { wanted = false; audio.pause(); } });
+  all('next').forEach(b => b.onclick = () => { load(now + 1); start(); });
+  all('prev').forEach(b => b.onclick = () => { load(now - 1); start(); });
+  const setVolume = v => { audio.volume = v / 100; all('vol').forEach(o => { o.value = v; }); };
+  all('vol').forEach(v => v.oninput = () => setVolume(v.value));
+  seek.oninput = () => { if (audio.duration) audio.currentTime = seek.value / 100 * audio.duration; };
+  audio.ontimeupdate = () => {
+    if (audio.duration) seek.value = audio.currentTime / audio.duration * 100;
+    const s = Math.floor(audio.currentTime);
+    document.querySelector('.time').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+  audio.onplay = () => { document.body.classList.add('playing'); video.pause(); };
+  audio.onpause = () => document.body.classList.remove('playing');
+  audio.onended = () => { load(now + 1); start(); };
+  // O trailer tem som próprio: a música espera ele acabar
+  video.addEventListener('play', () => audio.pause());
+  video.addEventListener('pause', () => { if (wanted) start(); });
+  setVolume(50);
+  if (audio.volume !== .5) all('vol').forEach(v => { v.hidden = true; });  // o iPhone só muda o volume nos botões do aparelho
+  load(0);
+  // Os navegadores costumam bloquear som sem um clique: se bloquear, começa no primeiro toque ou tecla
+  const wake = e => {
+    ['pointerup', 'keydown'].forEach(t => removeEventListener(t, wake, true));
+    if (!e.target.closest('[data-m], .songs, .screen')) start();
+  };
+  audio.play().catch(() => ['pointerup', 'keydown'].forEach(t => addEventListener(t, wake, true)));
+
+  const en = {};
+  const each = fn => {
+    document.querySelectorAll('[data-t]').forEach(e => fn(e, 'innerHTML', e.dataset.t));
+    document.querySelectorAll('[data-alt]').forEach(e => fn(e, 'alt', e.dataset.alt));
+    document.querySelectorAll('[data-label]').forEach(e => fn(e, 'ariaLabel', e.dataset.label));
+  };
+  each((e, prop, key) => { en[key] = e[prop]; });
+
+  const buttons = document.querySelectorAll('[data-lang]');
+  const setLang = lang => {
+    const text = lang === 'pt-BR' ? pt : en;
+    document.documentElement.lang = lang;
+    each((e, prop, key) => { e[prop] = text[key]; });
+    buttons.forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === lang));
+    showSongs();
+  };
+  // Abre em inglês; ?lang=pt (link da página pessoal) abre em português; lembra a escolha de quem trocar
+  let saved = new URLSearchParams(location.search).get('lang');
+  try { saved = saved || localStorage.getItem('wandquest_lang'); } catch {}
+  setLang(saved && saved.startsWith('pt') ? 'pt-BR' : 'en');
+  buttons.forEach(b => b.onclick = () => {
+    setLang(b.dataset.lang);
+    try { localStorage.setItem('wandquest_lang', b.dataset.lang); } catch {}
+  });
+}
+</script>
+</body>
+</html>
